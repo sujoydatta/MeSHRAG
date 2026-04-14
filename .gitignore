@@ -1,0 +1,8 @@
+/rails_app
+/infra/chroma-data
+/infra/chroma-data/.env
+/data
+/ai_service_old
+/ai_service/docker_temp
+/ai_service/app/__pycache__
+.env

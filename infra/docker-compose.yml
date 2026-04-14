@@ -1,0 +1,143 @@
+# version: "3.9"
+
+# services:
+#   postgres:
+#     image: pgvector/pgvector:pg16
+#     container_name: ${POSTGRES_CONTAINER_NAME}
+#     env_file:
+#       - ../.env
+#     environment:
+#       POSTGRES_DB: ${POSTGRES_DB}
+#       POSTGRES_USER: ${POSTGRES_USER}
+#       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+#     ports:
+#       - "${POSTGRES_PORT}:5432"
+#     volumes:
+#       - ./postgres_init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+#       - pgdata:/var/lib/postgresql/data
+
+#   ollama:
+#     image: ollama/ollama:latest
+#     container_name: ${OLLAMA_CONTAINER_NAME}
+#     # env_file:
+#     #   - ../.env
+#     ports:
+#       - "${OLLAMA_PORT}:11434"
+#     volumes:
+#       - ollama_data:/root/.ollama
+
+#   ai_service:
+#     build:
+#       context: ../ai_service
+#     container_name: ${AI_CONTAINER_NAME}
+#     # env_file:
+#     #   - ../.env
+#     environment:
+#       DATABASE_URL: ${DATABASE_URL}
+#       OLLAMA_URL: ${OLLAMA_URL}
+#       EMBED_MODEL: ${EMBED_MODEL}
+#       BM25_TOPK: ${BM25_TOPK}
+#       VEC_TOPK: ${VEC_TOPK}
+#       HYBRID_ALPHA: ${HYBRID_ALPHA}
+#       RETURN_TOPK: ${RETURN_TOPK}
+#     depends_on:
+#       - postgres
+#       - ollama
+#     ports:
+#       - "${AI_SERVICE_PORT}:8000"
+#     volumes:
+#       - ../data:/app/data
+
+#   rails_api:
+#     build:
+#       context: ../rails_api
+#     container_name: ${RAILS_CONTAINER_NAME}
+#     # env_file:
+#     #   - ../.env
+#     environment:
+#       AI_SERVICE_URL: ${AI_SERVICE_URL}
+#       RAILS_ENV: ${RAILS_ENV}
+#     depends_on:
+#       - ai_service
+#     ports:
+#       - "${RAILS_PORT}:3000"
+
+# volumes:
+#   pgdata:
+#   ollama_data:
+
+
+version: "3.9"
+
+services:
+  chroma:
+    image: chromadb/chroma:1.5.5
+    container_name: ${CHROMA_CONTAINER_NAME:-mesh_chroma}
+    ports:
+      - "${CHROMA_PORT:-8001}:8000"
+    volumes:
+      - ./chroma-data:/data
+    security_opt:
+      - seccomp:unconfined
+    pids_limit: -1
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ${OLLAMA_CONTAINER_NAME:-mesh_ollama}
+    ports:
+      - "${OLLAMA_PORT:-11434}:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    security_opt:
+      - seccomp:unconfined
+    pids_limit: -1
+
+  ai_service:
+    build:
+      context: ../ai_service
+    container_name: ${AI_CONTAINER_NAME:-mesh_ai_service}
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql://mesh:meshpass@postgres:5432/mesh_rag}
+      OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}
+      LLM_MODEL: llama3.1:8b
+      EMBED_MODEL: ${EMBED_MODEL:-nomic-embed-text}
+      BM25_TOPK: ${BM25_TOPK:-20}
+      VEC_TOPK: ${VEC_TOPK:-20}
+      HYBRID_ALPHA: ${HYBRID_ALPHA:-0.55}
+      RETURN_TOPK: ${RETURN_TOPK:-10}
+      RETURN_TOPK: 10
+      CONCEPT_MAX_QUERIES_PER_SECTION: 12
+      CANDIDATE_SHORTLIST_SIZE: 40
+      MIN_FINAL_SCORE: 0.35
+      RELATIVE_SCORE_RATIO: 0.60
+      MIN_HITS: 1
+      MIN_SECTIONS: 1
+    depends_on:
+      - chroma
+      - ollama
+    ports:
+      - "${AI_SERVICE_PORT:-8000}:8000"
+    volumes:
+      - ../data:/app/data
+    security_opt:
+      - seccomp:unconfined
+    pids_limit: -1
+
+  # rails_api:
+  #   build:
+  #     context: ../rails_app
+  #   container_name: ${RAILS_CONTAINER_NAME:-mesh_rails_app}
+  #   environment:
+  #     AI_SERVICE_URL: ${AI_SERVICE_URL:-http://ai_service:8000}
+  #     RAILS_ENV: ${RAILS_ENV:-development}
+  #   depends_on:
+  #     - ai_service
+  #   ports:
+  #     - "${RAILS_PORT:-3000}:3000"
+  #   security_opt:
+  #     - seccomp:unconfined
+  #   pids_limit: -1
+
+volumes:
+  pgdata:
+  ollama_data:
